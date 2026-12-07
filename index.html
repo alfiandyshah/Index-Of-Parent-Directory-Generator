@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Index Of Parent Directory Generator</title>
+</head>
+<body>
+
+  <!-- Control Interface -->
+  <div id="controls">
+    <input type="file" id="folderInput" webkitdirectory directory multiple />
+    <input type="text" id="domainInput" placeholder="username.github.io/repo atau my-app.pages.dev" style="width: 350px;" />
+    <button id="generateBtn" disabled>Generate Index of Parent Directory HTML</button>
+    <button id="downloadBtn" disabled>Download Index</button>
+    <span id="status" style="margin-left: 10px; font-weight: bold;"></span>
+  </div>
+  <hr id="controlHr">
+
+  <!-- Index Output Container -->
+  <div id="indexOutput">
+    <h1>Index of /</h1>
+    <table id="fileTable">
+      <thead>
+        <tr>
+          <th align="left" colspan="2">Name</th>
+          <th align="left">Last modified</th>
+          <th align="left">Size</th>
+          <th align="left">Description</th>
+        </tr>
+        <tr><th colspan="5"><hr></th></tr>
+      </thead>
+      <tbody id="fileList">
+        <!-- Processed file list appears here -->
+      </tbody>
+      <tfoot>
+        <tr><th colspan="5"><hr></th></tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <script>
+    const folderInput = document.getElementById('folderInput');
+    const domainInput = document.getElementById('domainInput');
+    const generateBtn = document.getElementById('generateBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const fileList = document.getElementById('fileList');
+    const statusText = document.getElementById('status');
+
+    // Base64 Icons
+    const folderIcon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABt0lEQVR42oxStZoWQRCs2cXdHTLcHZ6EjAwnQWIkJyQlRt4Cd3d3d1n5d7q7ju1zv/q+mh6taQsk8fn29kPDRo87SDMQcNAUJgIQkBjdAoRKdXjm2mOH0AqS+PlkP8sfp0h93iu/PDji9s2FzSSJVg5ykZqWgfGRr9rAAAQiDFoB1OfyESZEB7iAI0lHwLREQBcQQKqo8p+gNUCguwCNAAUQAcFOb0NNGjT+BbUC2YsHZpWLhC6/m0chqIoM1LKbQIIBwlTQE1xAo9QDGDPYf6rkTpPc92gCUYVJAZjhyZltJ95f3zuvLYRGWWCUNkDL2333McBh4kaLlxg+aTmyL7c2xTjkN4Bt7oE3DBP/3SRz65R/bkmBRPGzcRNHYuzMjaj+fdnaFoJUEdTSXfaHbe7XNnMPyqryPcmfY+zURaAB7SHk9cXSH4fQ5rojgCAVIuqCNWgRhLYLhJB4k3iZfIPtnQiCpjAzeBIRXMA6emAqoEbQSoDxGxFUrxS1AYcpaNbBgyQBGJEOnYOeENKR/iAd1npusI4C75/c3539+nbUjOgZV5CkAU27df40lH+agUdIuA/EAgDmZnwZlhDc0wAAAABJRU5ErkJggg==";
+    const fileIcon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAABnRSTlMAAAAAAABupgeRAAABEElEQVR42nRRx3HDMBC846AHZ7sP54BmWAyrsP588qnwlhqw/k4v5ZwWxM1hzmGRgV1cYqrRarXoH2w2m6qqiqKIR6cPtzc3xMSML2Te7XZZlnW7Pe/91/dX47WRBHuA9oyGmRknzGDjab1ePzw8bLfb6WRalmW4ip9FDVpYSWZgOp12Oh3nXJ7nxoJSGEciteP9y+fH52q1euv38WosqA6T2gGOT44vry7BEQtJkMAMMpa6JagAMcUfWYa4hkkzAc7fFlSjwqCoOUYAF5RjHZPVCFBOtSBGfgUDji3c3jpibeEMQhIMh8NwshqyRsBJgvF4jMs/YlVR5KhgNpuBLzk0OcUiR3CMhcPaOzsZiAAA/AjmaB3WZIkAAAAASUVORK5CYII=";
+    const parentIcon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACM0lEQVR42myTA+w1RxRHz+zftmrbdlTbtq04qRGrCmvbDWp9tq3a7tPcub8mj9XZ3eHOGQdJAHw77/LbZuvnWy+c/CIAd+91CMf3bo+bgcBiBAGIZKXb19/zodsAkFT+3px+ssYfyHTQW5tr05dCOf3xN49KaVX9+2zy1dX4XMk+5JflN5MBPL30oVsvnvEyp+18Nt3ZAErQMSFOfelCFvw0HcUloDayljZkX+MmamTAMTe+d+ltZ+1wEaRAX/MAnkJdcujzZyErIiVSzCEvIiq4O83AG7LAkwsfIgAnbncag82jfPPdd9RQyhPkpNJvKJWQBKlYFmQA315n4YPNjwMAZYy0TgAweedLmLzTJSTLIxkWDaVCVfAbbiKjytgmm+EGpMBYW0WwwbZ7lL8anox/UxekaOW544HO0ANAshxuORT/RG5YSrjlwZ3lM955tlQqbtVMlWIhjwzkAVFB8Q9EAAA3AFJ+DR3DO/Pnd3NPi7H117rAzWjpEs8vfIqsGZpaweOfEAAFJKuM0v6kf2iC5pZ9+fmLSZfWBVaKfLLNOXj6lYY0V2lfyVCIsVzmcRV9Y0fx02eTaEwhl2PDrXcjFdYRAohQmS8QEFLCLKGYA0AeEakhCCFDXqxsE0AQACgAQp5w96o0lAXuNASeDKWIvADiHwigfBINpWKtAXJvCEKWgSJNbRvxf4SmrnKDpvZavePu1K/zu/due1X/6Nj90MBd/J2Cic7WjBp/jUdIuA8AUtd65M+PzXIAAAAASUVORK5CYII=";
+
+    let selectedFiles = [];
+
+    // Enable button upon selecting a directory
+    folderInput.addEventListener('change', (e) => {
+      selectedFiles = Array.from(e.target.files);
+      if (selectedFiles.length > 0) {
+        generateBtn.disabled = false;
+        statusText.innerText = `${selectedFiles.length} file(s) selected.`;
+      }
+    });
+
+    // Helper functions for date and size formatting
+    function formatDate(date) {
+      const d = new Date(date);
+      const pad = (n) => (n < 10 ? '0' + n : n);
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function formatSize(bytes) {
+      if (bytes === 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+    }
+
+    // Helper to format GitHub or Cloudflare domain URL
+    function getBaseUrl() {
+      let domain = domainInput.value.trim();
+      if (!domain) return '';
+      if (!domain.startsWith('http://') && !domain.startsWith('https://')) {
+        domain = 'https://' + domain;
+      }
+      return domain.endsWith('/') ? domain.slice(0, -1) : domain;
+    }
+
+    // Process files and generate table view
+    generateBtn.addEventListener('click', async () => {
+      generateBtn.disabled = true;
+      fileList.innerHTML = '';
+      
+      const baseUrl = getBaseUrl();
+
+      // Parent directory link points directly to file:///C:/
+      const parentLink = 'file:///C:/';
+      appendRow(parentIcon, '[parent directory]', '-', '-', parentLink, '');
+
+      const processedPaths = new Set();
+      let completedCount = 0;
+
+      for (const file of selectedFiles) {
+        completedCount++;
+        statusText.innerText = `Processing: ${completedCount}/${selectedFiles.length} files...`;
+
+        // Strip top-level root directory
+        const pathSegments = file.webkitRelativePath.split('/');
+        pathSegments.shift();
+        
+        if (pathSegments.length === 0) continue;
+
+        const relativePath = pathSegments.join('/');
+
+        // Add folder paths dynamically
+        let currentPath = '';
+        for (let i = 0; i < pathSegments.length - 1; i++) {
+          currentPath += (currentPath ? '/' : '') + pathSegments[i];
+          if (!processedPaths.has(currentPath)) {
+            processedPaths.add(currentPath);
+            const folderLink = baseUrl ? `${baseUrl}/${currentPath}/` : '#';
+            appendRow(folderIcon, currentPath + '/', '-', '-', folderLink, '');
+          }
+        }
+
+        // Generate URL target: GitHub/Cloudflare domain path OR inline Data URL fallback
+        const fileLink = baseUrl ? `${baseUrl}/${relativePath}` : await fileToDataURL(file);
+
+        // Add file entry with full filename and extension
+        appendRow(
+          fileIcon,
+          relativePath,
+          formatDate(file.lastModified),
+          formatSize(file.size),
+          fileLink,
+          file.name
+        );
+      }
+
+      statusText.innerText = "Done! You can now view or download the HTML.";
+      downloadBtn.disabled = false;
+      generateBtn.disabled = false;
+    });
+
+    function fileToDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = error => reject(error);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function appendRow(iconSrc, pathName, modified, size, link, fileName) {
+      const tr = document.createElement('tr');
+      // If domain is provided, download attribute is omitted to let browser navigate directly to URL
+      const downloadAttr = (!domainInput.value.trim() && fileName) ? `download="${fileName}"` : '';
+      
+      tr.innerHTML = `
+        <td valign="top"><img src="${iconSrc}" alt="[ICO]"></td>
+        <td><a href="${link}" ${downloadAttr} target="_blank">${pathName}</a></td>
+        <td align="right">${modified}</td>
+        <td align="right">${size}</td>
+        <td>&nbsp;</td>
+      `;
+      fileList.appendChild(tr);
+    }
+
+    // Download standalone generated index HTML without notification alert
+    downloadBtn.addEventListener('click', () => {
+      const currentOutput = document.getElementById('indexOutput').innerHTML;
+      const htmlDocument = `<!DOCTYPE html>\n<html>\n<head>\n<meta charset="UTF-8">\n<title>Index of /</title>\n</head>\n<body>\n${currentOutput}\n<address>Apache/2.4.61 (Windows) OpenSSL/3.2.1 PHP/8.3.6 Server at localhost Port 443</address>\n</body>\n</html>`;
+
+      const blob = new Blob([htmlDocument], { type: 'text/html' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'index.html';
+      a.click();
+    });
+  </script>
+</body>
+</html>
